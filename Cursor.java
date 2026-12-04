@@ -49,6 +49,8 @@ class Cursor extends PComponent {
     public void update(Segment currentSegment, ArrayList<Anchor> anchors, ArrayList<Segment> segments) {
         resetVariables();
 
+        PVector mousePos = screenToWorld(mouse);
+
         if (builder.hoveringSegmentInfo() || builder.hoveringPanel())
             return;
 
@@ -56,7 +58,7 @@ class Cursor extends PComponent {
         if (enabledSnappingOptions[0] && snapLeftAndRightOfSegment(currentSegment, segments)) {
             return;
         }
-        if (enabledSnappingOptions[1] && snapAnchors(currentSegment, anchors)) {
+        if (enabledSnappingOptions[1] && snapAnchors(mousePos, currentSegment, anchors)) {
             return;
         }
         if (snapMiddleSegment() && enabledSnappingOptions[6]) {
@@ -65,12 +67,12 @@ class Cursor extends PComponent {
 
         // Combination snaps
         if (enabledSnappingOptions[2]) {
-            snapWalls();
+            snapWalls(mousePos);
         }
         if (enabledSnappingOptions[7]) {
-            snapMiddleScreen();
+            snapMiddleScreen(mousePos);
         }
-        snapAngles(currentSegment);
+        snapAngles(mousePos, currentSegment);
         if (enabledSnappingOptions[5]) {
             snapGuidelines();
         }
@@ -79,11 +81,14 @@ class Cursor extends PComponent {
     public void show() {
         noStroke();
         fill(0);
-        circle(pos, Settings.sizeAnchor);
+        float radius = Settings.sizeAnchor;
+        if (!snappingMiddleSegment)
+            radius = Settings.sizeAnchor / (1 + builder.sketch.scale);
+        circle(pos, radius);
     }
 
     private void resetVariables() {
-        pos = mouse;
+        pos = screenToWorld(mouse);
 
         snappingToLeftOfSegment = false;
         snappingToRightOfSegment = false;
@@ -103,6 +108,12 @@ class Cursor extends PComponent {
 
         fixedX = false;
         fixedY = false;
+    }
+
+    private PVector screenToWorld(PVector position) {
+        float zoom = 1 + builder.sketch.scale;
+        PVector center = PVector.center();
+        return PVector.add(PVector.sub(position, center).div(zoom), PVector.sub(center, builder.sketch.translation));
     }
 
     private boolean snapLeftAndRightOfSegment(Segment currentSegment, ArrayList<Segment> segments) {
@@ -147,12 +158,12 @@ class Cursor extends PComponent {
         return false;
     }
 
-    private boolean snapAnchors(Segment currentSegment, ArrayList<Anchor> anchors) {
+    private boolean snapAnchors(PVector mousePos, Segment currentSegment, ArrayList<Anchor> anchors) {
         if (draggedAnchor != null || (currentSegment != null && builder.segmentPlaced))
             return false;
 
         for (Anchor anchor : anchors) {
-            if (anchor.hovering()) {
+            if (anchor.hovering(mousePos)) {
                 pos = anchor.pos;
                 snappingAnchor = true;
                 return true;
@@ -184,21 +195,21 @@ class Cursor extends PComponent {
         return true;
     }
 
-    private boolean snapWalls() {
-        if (mouseX < pixelMarginWalls) {
+    private boolean snapWalls(PVector mousePos) {
+        if (mousePos.x < pixelMarginWalls) {
             pos.x = 0;
             snappingWall = true;
             fixedX = true;
-        } else if (mouseX > width - pixelMarginWalls) {
+        } else if (mousePos.x > width - pixelMarginWalls) {
             pos.x = width;
             snappingWall = true;
             fixedX = true;
         }
-        if (mouseY < pixelMarginWalls) {
+        if (mousePos.y < pixelMarginWalls) {
             pos.y = 0;
             snappingWall = true;
             fixedY = true;
-        } else if (mouseY > height - pixelMarginWalls) {
+        } else if (mousePos.y > height - pixelMarginWalls) {
             pos.y = height;
             snappingWall = true;
             fixedY = true;
@@ -207,16 +218,16 @@ class Cursor extends PComponent {
         return snappingWall;
     }
 
-    private boolean snapMiddleScreen() {
+    private boolean snapMiddleScreen(PVector mousePos) {
         if (!snappingWall)
             return false;
 
-        if (abs(mouseX - width / 2) < pixelMargin && !fixedX) {
+        if (abs(mousePos.x - width / 2) < pixelMargin && !fixedX) {
             pos.x = width / 2;
             snappingMiddleScreen = true;
             fixedX = true;
         }
-        if (abs(mouseY - height / 2) < pixelMargin && !fixedY) {
+        if (abs(mousePos.y - height / 2) < pixelMargin && !fixedY) {
             pos.y = height / 2;
             snappingMiddleScreen = true;
             fixedY = true;
@@ -225,7 +236,7 @@ class Cursor extends PComponent {
         return snappingMiddleScreen;
     }
 
-    private boolean snapAngles(Segment currentSegment) {
+    private boolean snapAngles(PVector mousePos, Segment currentSegment) {
         if (currentSegment == null || (fixedX && fixedY))
             return false;
 
@@ -239,10 +250,10 @@ class Cursor extends PComponent {
         if (enabledSnappingOptions[3]
                 && (!builder.segmentPlaced || selectedStartControlPoint != null || selectedEndControlPoint != null)) {
             float k = round(heading / (PI / 2));
-            boolean rightSnapping = k == 0 && abs(mouseY - start.y) < pixelMargin;
-            boolean topSnapping = k == -1 && abs(mouseX - start.x) < pixelMargin;
-            boolean leftSnapping = abs(k) == 2 && abs(mouseY - start.y) < pixelMargin;
-            boolean bottomSnapping = k == 1 && abs(mouseX - start.x) < pixelMargin;
+            boolean rightSnapping = k == 0 && abs(mousePos.y - start.y) < pixelMargin;
+            boolean topSnapping = k == -1 && abs(mousePos.x - start.x) < pixelMargin;
+            boolean leftSnapping = abs(k) == 2 && abs(mousePos.y - start.y) < pixelMargin;
+            boolean bottomSnapping = k == 1 && abs(mousePos.x - start.x) < pixelMargin;
             if ((rightSnapping || leftSnapping) && !fixedY) {
                 fixedY = true;
                 pos.y = start.y;
@@ -552,7 +563,7 @@ class Cursor extends PComponent {
                 selectedEndControlPoint = builder.currentSegment;
             }
         }
-        if (builder.currentSegment == null && builder.currentAnchor == null && mouseButton == 2) {
+        if (builder.currentSegment == null && builder.currentAnchor == null && mouseButton == LEFT) {
             draggedAnchor = builder.getHoveredAnchor();
         }
     }

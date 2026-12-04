@@ -726,7 +726,7 @@ class Segment extends PComponent implements Saveable {
         line(node, PVector.fromAngle(heading - PI / 4).setMag(segmentWidth / 2).add(node));
     }
 
-    private void updateEditorPanel() {
+    public void updateEditorPanel() {
         segmentEditorPanel.setActive(true);
         for (UIElement element : segmentEditorPanel.getElements()) {
             if (element == colorPickerPathColor)
@@ -871,15 +871,19 @@ class Segment extends PComponent implements Saveable {
         return PVector.sub(end, PVector.fromAngle(endHeading).setMag(endControlPointMag));
     }
 
-    public boolean hovering() {
+    public boolean hovering(PVector mousePosition) {
         // We ignore the first and last points so that it's possible to click anchors
         for (int i = 1; i < path.size() - 2; i++) {
-            float dist = PVector.dist(path.get(i), mouse);
+            float dist = PVector.dist(path.get(i), mousePosition);
             if (dist < segmentWidth / 2)
                 return true;
         }
 
         return false;
+    }
+
+    public boolean hovering() {
+        return hovering(mouse);
     }
 
     private void setStart(PVector pos, HashMap<Segment, Integer> visited) {
@@ -1673,7 +1677,7 @@ class Segment extends PComponent implements Saveable {
                 return anchor;
             }
         }
-        System.err.println("Couldn't find segment in Movement.findAnchor for id " + id);
+        System.err.println("Couldn't find segment in Segment.findAnchor for anchor id " + id);
         return null;
     }
 
@@ -1683,7 +1687,7 @@ class Segment extends PComponent implements Saveable {
                 return segment;
             }
         }
-        System.err.println("Couldn't find segment in Movement.findSegment for id " + id);
+        System.err.println("Couldn't find segment in Segment.findSegment for segment id " + id);
         return null;
     }
 

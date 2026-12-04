@@ -23,6 +23,7 @@ class iVRI extends PComponent {
     ArrayList<Panel> panelsMovementNames = new ArrayList<>();
     ArrayList<Panel> panelsMovementSegments = new ArrayList<>();
     Button buttonAddMovement;
+    Button buttonRemoveAll;
     int movementIDCounter = 0;
 
     Movement editingMovement;
@@ -370,11 +371,18 @@ class iVRI extends PComponent {
             }
         }
         buttonAddMovement.setActive(active);
+        buttonRemoveAll.setActive(active);
     }
 
     public void show() {
         for (Movement movement : movements) {
             movement.show();
+        }
+    }
+
+    public void showLater() {
+        for (Movement movement : movements) {
+            movement.showLater();
         }
 
         if (panelModeSwitch != null) {
@@ -386,6 +394,7 @@ class iVRI extends PComponent {
                 panel.draw();
             }
             buttonAddMovement.draw();
+            buttonRemoveAll.draw();
         }
     }
 
@@ -396,6 +405,17 @@ class iVRI extends PComponent {
             if (addedSegments.contains(segment) || !hasCollision(segment, true)
                     || segment.trafficType == TrafficType.MEDIAN)
                 continue;
+
+            // We might have just found a segment the middle of a multistage crossing so
+            // let's back it up until we get to the start
+            while (segment.segmentsPrevious.size() == 1) {
+                Segment previous = segment.segmentsPrevious.iterator().next();
+                if (addedSegments.contains(previous) || !hasCollision(previous, true)
+                        || previous.trafficType == TrafficType.MEDIAN)
+                    break;
+
+                segment = previous;
+            }
 
             // Make a new movement and group
             makeNewMovement();
@@ -439,7 +459,7 @@ class iVRI extends PComponent {
                     editingMovement.groups.get(0).addAll(segmentsOV);
 
                     // Make new group
-                    Panel panel = panelsMovementSegments.get(editingMovement.id);
+                    Panel panel = panelsMovementSegments.get(movements.indexOf(editingMovement));
                     Button button = createNewGroup(editingMovement, panel, (Button) panel.getElements().getFirst(),
                             (Button) panel.getElements().get(1));
                     button.onClick();
@@ -463,7 +483,7 @@ class iVRI extends PComponent {
                         || current.trafficType == TrafficType.MEDIAN)
                     break;
 
-                Panel panel = panelsMovementSegments.get(editingMovement.id);
+                Panel panel = panelsMovementSegments.get(movements.indexOf(editingMovement));
                 Button button = createNewGroup(editingMovement, panel, (Button) panel.getElements().getFirst(),
                         (Button) panel.getElements().get(1));
                 button.onClick();
@@ -659,11 +679,20 @@ class iVRI extends PComponent {
         buttonAddMovement = new Button(buttonWidth / 2 + marginPanel,
                 sketch.modePanel.pos.y + sketch.modePanel.size.y / 2 + marginPanel + buttonWidth / 2, buttonWidth,
                 buttonWidth, "+");
+        buttonRemoveAll = new Button(buttonWidth / 2 + marginPanel + buttonWidth + marginPanel,
+                sketch.modePanel.pos.y + sketch.modePanel.size.y / 2 + marginPanel + buttonWidth / 2, buttonWidth,
+                buttonWidth, "X");
 
         buttonAddMovement.onClick(new Runnable() {
             @Override
             public void run() {
                 makeNewMovement();
+            }
+        });
+        buttonRemoveAll.onClick(new Runnable() {
+            @Override
+            public void run() {
+                deleteAllMovements();
             }
         });
 
@@ -755,6 +784,7 @@ class iVRI extends PComponent {
         panelsMovementSegments.add(movementsPanel);
 
         buttonAddMovement.pos.y += nameAndWait.size.y + marginPanel;
+        buttonRemoveAll.pos.y += nameAndWait.size.y + marginPanel;
     }
 
     private Button createNewGroup(Movement movement, Panel movementsPanel, Button newMovement, Button deleteMovement) {
@@ -768,6 +798,13 @@ class iVRI extends PComponent {
                 movementsPanel.pos.y);
 
         return button;
+    }
+
+    private void deleteAllMovements() {
+        while (movements.size() > 0) {
+            deleteMovement(movements.getLast(), panelsMovementSegments.getLast());
+        }
+        movementIDCounter = 0;
     }
 
     private void deleteMovement(Movement movement, Panel movementsPanel) {
@@ -792,6 +829,7 @@ class iVRI extends PComponent {
             panelsMovementNames.get(i).setPos(PVector.sub(panelsMovementNames.get(i).pos, posChange));
         }
         buttonAddMovement.setPos(PVector.sub(buttonAddMovement.pos, posChange));
+        buttonRemoveAll.setPos(PVector.sub(buttonRemoveAll.pos, posChange));
 
         // Remove the movement
         if (editingMovement == movement) {
@@ -810,9 +848,11 @@ class iVRI extends PComponent {
                 editingMovement = movement;
                 editingMovementGroupIndex = index;
 
-                for (UIElement element : panel.getElements()) {
-                    if (element instanceof Button) {
-                        setButtonColor((Button) element, false);
+                for (Panel p : panelsMovementSegments) {
+                    for (UIElement element : p.getElements()) {
+                        if (element instanceof Button) {
+                            setButtonColor((Button) element, false);
+                        }
                     }
                 }
                 setButtonColor(button, true);

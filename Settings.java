@@ -8,7 +8,7 @@ class Settings extends PFunctions {
     /**
      * Statistically, how many seconds between each spawn of a road user.
      */
-    public static float trafficSpawnInterval = 2.0f;
+    public static float trafficSpawnInterval = 2.5f;
     public static int maxTraffic = 100;
     public static float OVSpawnChance = 0.065f;
     /**
@@ -37,24 +37,24 @@ class Settings extends PFunctions {
     public static int segmentPriorityPedestrian = 7;
 
     public static float vehicleWidthOV = 2.5f * pixelsPerMeter;
-    public static float vehicleWidthCar = 1.9f * pixelsPerMeter;
-    public static float vehicleWidthBike = 0.55f * pixelsPerMeter;
-    public static float vehicleWidthPedestrian = 0.45f * pixelsPerMeter;
+    public static float vehicleWidthCar = 1.7f * pixelsPerMeter;
+    public static float vehicleWidthBike = 0.7f * pixelsPerMeter;
+    public static float vehicleWidthPedestrian = 0.5f * pixelsPerMeter;
 
-    public static float vehicleLengthOV = 7 * pixelsPerMeter;
-    public static float vehicleLengthCar = 4.5f * pixelsPerMeter;
-    public static float vehicleLengthBike = 1.7f * pixelsPerMeter;
+    public static float vehicleLengthOV = 12 * pixelsPerMeter;
+    public static float vehicleLengthCar = 4.3f * pixelsPerMeter;
+    public static float vehicleLengthBike = 1.9f * pixelsPerMeter;
     public static float vehicleLengthPedestrian = vehicleWidthPedestrian;
 
-    public static float vehicleAccelerationOV = 1.75f * pixelsPerMeter;
-    public static float vehicleAccelerationCar = 1.75f * pixelsPerMeter;
-    public static float vehicleAccelerationBike = 0.23f * pixelsPerMeter;
-    public static float vehicleAccelerationPedestrian = 1f * pixelsPerMeter;
+    public static float vehicleAccelerationOV = 2.5f * pixelsPerMeter;
+    public static float vehicleAccelerationCar = 2.5f * pixelsPerMeter;
+    public static float vehicleAccelerationBike = 1f * pixelsPerMeter;
+    public static float vehicleAccelerationPedestrian = 1.1f * pixelsPerMeter;
 
     public static float vehicleMaxSpeedOV = 8.3f * pixelsPerMeter;
     public static float vehicleMaxSpeedCar = 8.3f * pixelsPerMeter;
-    public static float vehicleMaxSpeedBike = 3.6f * pixelsPerMeter;
-    public static float vehicleMaxSpeedPedestrian = 1 * pixelsPerMeter;
+    public static float vehicleMaxSpeedBike = 5f * pixelsPerMeter;
+    public static float vehicleMaxSpeedPedestrian = 1.1f * pixelsPerMeter;
 
     public static float reactionTime = 1;
     public static float turningRate = 0.08f;

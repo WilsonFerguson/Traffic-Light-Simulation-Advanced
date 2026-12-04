@@ -39,6 +39,11 @@ class RoadUser extends PComponent implements EventIgnorer {
     public RoadUser(TrafficManager trafficManager, Segment openingSegment, boolean isOV) {
         this.trafficManager = trafficManager;
 
+        type = openingSegment.trafficType;
+        if (isOV || type == TrafficType.OV)
+            type = TrafficType.OV;
+        setType(type);
+
         currentSegment = openingSegment;
         if (openingSegment.trafficType == TrafficType.BIKE_2WAY
                 || openingSegment.trafficType == TrafficType.PEDESTRIAN) {
@@ -56,15 +61,10 @@ class RoadUser extends PComponent implements EventIgnorer {
             heading = PVector.sub(openingSegment.getNode(openingSegment.path.size() - 2), openingSegment.getEndNode())
                     .heading();
         }
-
-        type = openingSegment.trafficType;
-        if (isOV || type == TrafficType.OV)
-            type = TrafficType.OV;
+        pos.sub(PVector.fromAngle(heading).mult(length / 2));
 
         determinePotentialNextSegments();
         targetSegmentIndex = segmentReverse ? currentSegment.path.size() - 2 : 1;
-
-        setType(type);
 
         if (type.isVulnerable()) {
             if (type == TrafficType.PEDESTRIAN)
@@ -90,11 +90,9 @@ class RoadUser extends PComponent implements EventIgnorer {
     }
 
     public void show() {
-        fill(255, 150);
+        fill(200);
         if (type == TrafficType.OV)
-            fill(Settings.buttonAccentDefault);
-        // stroke(0);
-        // strokeWeight(1);
+            fill(Settings.buttonAccentDefault, 255);
         noStroke();
         rectMode(CENTER);
 
@@ -351,13 +349,19 @@ class RoadUser extends PComponent implements EventIgnorer {
         if (movement == null) {
             certainlyBehindStopline = true;
             while (true) {
-                if (segment.segmentsNext.size() != 1)
+                if (segment.segmentsNext.size() == 0)
                     return Float.MAX_VALUE;
+                // If there are multiple next segments, just quickly check the first one and if
+                // it has a light then we go with it. Otherwise just give up
+                // If there is only 1 next segment, then we can keep going iteratively down it
+                boolean multipleNextSegments = segment.segmentsNext.size() != 1;
 
                 segment = segment.segmentsNextOptions.iterator().next();
                 movement = iVRI.getMovement(segment);
                 if (movement != null)
                     break;
+                else if (multipleNextSegments)
+                    return Float.MAX_VALUE;
             }
         }
 

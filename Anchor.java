@@ -85,8 +85,12 @@ class Anchor extends PComponent implements Saveable {
         circle(pos, Settings.sizeAnchor);
     }
 
+    public boolean hovering(PVector mousePosition) {
+        return dist(pos, mousePosition) < Settings.sizeAnchor;
+    }
+
     public boolean hovering() {
-        return dist(pos, mouse) < Settings.sizeAnchor;
+        return hovering(mouse);
     }
 
     public String generateSaveString() {

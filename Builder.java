@@ -127,16 +127,6 @@ class Builder extends PComponent {
             }
         }
 
-        // Draw border around simulation (offset everything away from screen by the
-        // stroke weight so the outline isn't normally seen)
-        float weight = 2;
-        strokeWeight(weight);
-        stroke(0);
-        line(-weight, -weight, width + weight, -weight);
-        line(width + weight, -weight, width, height + weight);
-        line(width + weight, height + weight, -weight, height);
-        line(-weight, height + weight, -weight, -weight);
-
         if (currentAnchor != null) {
             currentAnchor.show();
         }
@@ -158,10 +148,31 @@ class Builder extends PComponent {
 
             currentSegment.showSelected();
         }
+
+    }
+
+    public void showLater() {
         if (sketch.mode == SimulationMode.BUILD) {
             cursor.showSnapping();
             cursor.show();
+        }
 
+        // Draw border around simulation (offset everything away from screen by the
+        // stroke weight so the outline isn't normally seen)
+        float weight = 2;
+        strokeWeight(weight);
+        stroke(0);
+        line(-weight, -weight, width + weight, -weight);
+        line(width + weight, -weight, width, height + weight);
+        line(width + weight, height + weight, -weight, height);
+        line(-weight, height + weight, -weight, -weight);
+    }
+
+    public void showLaterNoZoom() {
+        if (currentSegment != null)
+            currentSegment.updateEditorPanel();
+
+        if (sketch.mode == SimulationMode.BUILD) {
             panel.draw();
         }
     }
@@ -301,7 +312,7 @@ class Builder extends PComponent {
         if (currentAnchor == null)
             return false;
 
-        return currentAnchor.hovering();
+        return currentAnchor.hovering(cursor.pos);
     }
 
     public boolean hoveringSegmentRelevance() {
@@ -319,14 +330,14 @@ class Builder extends PComponent {
         if (hoveringSegmentInfo())
             return true;
 
-        return currentSegment.hovering();
+        return currentSegment.hovering(cursor.pos);
     }
 
     public boolean hoveringSegmentInfo() {
         if (currentSegment == null)
             return false;
 
-        return (currentSegment.segmentEditorPanel.isActive() && currentSegment.segmentEditorPanel.hover());
+        return currentSegment.segmentEditorPanel.isActive() && currentSegment.segmentEditorPanel.hover();
     }
 
     public boolean hoveringPanel() {
@@ -335,7 +346,7 @@ class Builder extends PComponent {
 
     public Anchor getHoveredAnchor() {
         for (Anchor anchor : anchors) {
-            if (anchor.hovering())
+            if (anchor.hovering(cursor.pos))
                 return anchor;
         }
 
@@ -344,7 +355,7 @@ class Builder extends PComponent {
 
     public Segment getHoveredSegment() {
         for (Segment segment : segments) {
-            if (segment.hovering())
+            if (segment.hovering(cursor.pos))
                 return segment;
         }
 
@@ -364,7 +375,7 @@ class Builder extends PComponent {
             }
             if (cancel)
                 continue;
-            if (segment.hovering())
+            if (segment.hovering(cursor.pos))
                 return segment;
         }
 
@@ -990,7 +1001,6 @@ class Builder extends PComponent {
         }
 
         if (hoveredSegment != null && getHoveredAnchor() == null && (currentSegment == null || segmentPlaced)) {
-            // 2 = middle
             if (mouseButton == 2) {
                 if (currentSegment != null)
                     deselectSegment();
@@ -1005,7 +1015,7 @@ class Builder extends PComponent {
 
     public void mouseDragged() {
         // 2 = middle
-        if (mouseButton != 2 || sketch.mode != SimulationMode.BUILD)
+        if (mouseButton != LEFT || sketch.mode != SimulationMode.BUILD)
             return;
         if (cursor.draggedAnchor != null) {
             cursor.draggedAnchor.setPos(cursor.pos);

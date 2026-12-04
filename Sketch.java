@@ -50,7 +50,7 @@ class Sketch extends Applet {
         background(27, 135, 11);
 
         push();
-        if (mode == SimulationMode.SIMULATE) {
+        if (mode != SimulationMode.LIGHT) {
             if ((scale == 0 && !mousePressed) && (translation.x != 0 || translation.y != 0)) {
                 translation.mult(0.85);
 
@@ -77,6 +77,7 @@ class Sketch extends Applet {
         builder.update();
         builder.show();
 
+        iVRI.show();
         trafficManager.show();
 
         if (running && mode == SimulationMode.SIMULATE) {
@@ -85,9 +86,12 @@ class Sketch extends Applet {
 
         iVRI.setActiveUI(mode == SimulationMode.LIGHT);
         iVRI.update();
-        iVRI.show();
+
+        iVRI.showLater();
+        builder.showLater();
 
         pop();
+        builder.showLaterNoZoom();
         modePanel.draw();
     }
 
@@ -273,14 +277,14 @@ class Sketch extends Applet {
     }
 
     public void mouseDragged() {
-        if (mouseButton == 2 && mode == SimulationMode.SIMULATE) {
+        if (mouseButton == 2 && mode != SimulationMode.LIGHT) {
             float zoom = 1 + scale;
             translation.add(PVector.sub(mouse, pmouse).div(zoom));
         }
     }
 
     public void mouseScrolled(int amount) {
-        if (mode == SimulationMode.SIMULATE) {
+        if (mode != SimulationMode.LIGHT) {
             float oldZoom = 1 + scale;
 
             scale += amount > 0 ? -0.1f : 0.1f;

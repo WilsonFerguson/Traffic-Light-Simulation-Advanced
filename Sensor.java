@@ -8,6 +8,7 @@ class Sensor extends PComponent implements EventIgnorer, Saveable {
     int nodeIndexStart;
     int nodeIndexEnd;
     HashSet<Segment> segments = new HashSet<>();
+    boolean previouslyDetected = false;
     boolean detected = false;
     boolean reverse = false;
 
@@ -42,13 +43,32 @@ class Sensor extends PComponent implements EventIgnorer, Saveable {
     }
 
     public void detect() {
-        boolean previouslyDetected = detected;
+        previouslyDetected = detected;
         detected = false;
 
         PVector sensorStart = segments.iterator().next().getNode(nodeIndexStart);
         PVector sensorEnd = segments.iterator().next().getNode(nodeIndexEnd);
         for (RoadUser user : segments.iterator().next().builder.sketch.trafficManager.traffic) {
-            if (!segments.contains(user.currentSegment) || user.segmentReverse != reverse)
+            if (user.segmentReverse != reverse)
+                continue;
+
+            boolean current = segments.contains(user.currentSegment);
+            boolean next = false;
+            for (Segment segment : user.currentSegment.segmentsNext) {
+                if (segments.contains(segment)) {
+                    next = true;
+                    break;
+                }
+            }
+            boolean previous = false;
+            for (Segment segment : user.currentSegment.segmentsPrevious) {
+                if (segments.contains(segment)) {
+                    previous = true;
+                    break;
+                }
+            }
+            boolean validSegment = current || next || previous;
+            if (!validSegment)
                 continue;
 
             PVector carStart = PVector.add(user.pos, PVector.fromAngle(user.heading).mult(user.length / 2));
@@ -132,13 +152,19 @@ class Sensor extends PComponent implements EventIgnorer, Saveable {
     }
 
     public void show() {
-        if (detected) {
+        // If we are detected or last frame was detected, then color it in. We do this
+        // because when the light turns red we set detected = false, but then it might
+        // get immediately re-detected. This causes a flash and so we give it instead a
+        // 1 frame buffer
+        if (detected || previouslyDetected) {
             fill(255, 180);
+            stroke(35, 105, 53);
+            strokeWeight(5);
         } else {
             noFill();
+            stroke(50);
+            strokeWeight(2);
         }
-        stroke(50);
-        strokeWeight(2);
 
         Segment segment = segments.iterator().next();
         float segmentWidth = segment.segmentWidth;

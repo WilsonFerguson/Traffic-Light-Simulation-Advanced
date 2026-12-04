@@ -28,6 +28,8 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
      */
     HashMap<Integer, Integer> sensorReverseStartIndices = new HashMap<>();
 
+    HashMap<Integer, MovementDirection> movementDirections = new HashMap<>();
+
     /**
      * Whether this pedestrian signal uses radar to extend greens (aka just using
      * the koplus sensor for extensions)
@@ -63,6 +65,10 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
 
     boolean drawTrafficLightCountdown = true;
     int timeUntilGreenCounterMax = -1;
+
+    private enum MovementDirection {
+        LEFT, STRAIGHT, RIGHT, COMBINED
+    }
 
     public static class SignalTime {
         int timeNormal = Integer.MAX_VALUE;
@@ -147,8 +153,15 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
 
             if (builder.drawRoads)
                 drawCrosswalk();
+        }
+    }
 
+    public void showLater() {
+        if (sensors != null) {
             for (int key : signals.keySet()) {
+                if (groups.get(key).isEmpty())
+                    continue;
+
                 if (groups.get(key).getFirst().trafficType.isBidirectional()) {
                     // Draw the first set of stoplines/traffic lights
                     drawStopline(key);
@@ -432,6 +445,7 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
         populateAllMovements();
 
         calculateVulnerableOnly();
+        calculateMovementDirections();
         calculateEntranceNodes();
     }
 
@@ -448,7 +462,28 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
                 allMovements.add(segment);
             }
         }
+    }
 
+    public void calculateMovementDirections() {
+        for (int i = 0; i < groups.size(); i++) {
+            if (groups.get(i).size() > 1 || vulnerableOnly) {
+                movementDirections.put(i, MovementDirection.COMBINED);
+                continue;
+            }
+
+            Segment segment = groups.get(i).getFirst();
+            float startHeading = segment.startHeading;
+            float endHeading = segment.endHeading;
+
+            float difference = atan2(sin(endHeading - startHeading), cos(endHeading - startHeading));
+            float threshold = radians(25);
+            if (difference > threshold)
+                movementDirections.put(i, MovementDirection.RIGHT);
+            else if (difference < -threshold)
+                movementDirections.put(i, MovementDirection.LEFT);
+            else
+                movementDirections.put(i, MovementDirection.STRAIGHT);
+        }
     }
 
     public void calculateVulnerableOnly() {
@@ -520,10 +555,12 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
             }
         } else {
             if (minimumIndex != Integer.MAX_VALUE) {
-                if (minimumIndex == 0)
+                if (minimumIndex == 0) {
                     System.err.println(
                             "Warning! minimumIndex = 0 in Movement.calculateEntranceNode(). ID, name, group index: "
                                     + id + ", " + name + ", " + index);
+                    return 0;
+                }
                 return minimumIndex - 1;
             } else {
                 return 0;
@@ -806,7 +843,18 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
         if (!movedToNextSegment) {
             // nextStart + 1 is just the end of the kopLus (because it has a length of 1
             // node)
-            for (int i = end; i < nextStart + 1; i++) {
+            int max = nextStart + 1;
+            if (max > segment.path.size() - 1) {
+                // In this case we just go to the end of this segment and then add the remainder
+                // to account for the start of the next segment (and we technically use a crude
+                // approximation for this extra remainder but it's good enough I think)
+                // TODO: yeah this is a little crude and can give wonky results (though probably
+                // always distance > actual distance which is better than <)
+
+                max = segment.path.size() - 1;
+                distance += Settings.distanceToNodeThreshold * (nextStart + 1 - max);
+            }
+            for (int i = end; i < max; i++) {
                 distance += segment.path.get(i).dist(segment.path.get(i + 1));
             }
         } else {
@@ -875,6 +923,8 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
                     }
                     segment = segment.segmentsNext.iterator().next();
 
+                    if (segment.segmentsPrevious.size() != 1)
+                        return;
                     if (allMovements.contains(segment))
                         return;
                     if (start + minGapNodes + 1 - groups.get(index).getFirst().path.size() > segment.path.size())
@@ -908,6 +958,8 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
                     Segment lastUsedSegment = segment;
                     segment = segment.segmentsPrevious.iterator().next();
 
+                    if (segment.segmentsNext.size() != 1)
+                        return;
                     if (allMovements.contains(segment))
                         return;
                     if (start + minGapNodes + 1 > segment.path.size())
@@ -1113,20 +1165,37 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
                     inPracticeReverse = !(signalNextStartTimes.get(index).get(false) > signalNextStartTimes.get(index)
                             .get(true));
                 } else if (signal == Signal.RED) {
-                    // If they are both red, then we go with whichever wantsGreen(). This is done so
-                    // that the countdown light will turn on for both, even if only one side is
-                    // detected
-                    // However if they both want green, then give it to whoever will change first
+                    // If they are both red, if one is turning green go with that
+                    boolean turningGreenReverse = false;
+                    boolean turningGreenNotReverse = false;
+                    if (signalsNext.containsKey(index)) {
+                        turningGreenReverse = signalsNext.get(index).getReverse() != null;
+                        turningGreenNotReverse = signalsNext.get(index).getNormal() != null;
+                    }
 
-                    boolean wantsGreenReverse = wantsGreen(index, reverse);
-                    boolean wantsGreenNotReverse = wantsGreen(index, !reverse);
-                    if (wantsGreenReverse && wantsGreenNotReverse) {
+                    if (turningGreenReverse && turningGreenNotReverse) {
                         inPracticeReverse = signalNextStartTimes.get(index).get(false) > signalNextStartTimes
                                 .get(index).get(true);
-                    } else if (wantsGreenReverse) {
-                        inPracticeReverse = reverse;
-                    } else if (wantsGreenNotReverse) {
-                        inPracticeReverse = !reverse;
+                    } else if (turningGreenReverse) {
+                        inPracticeReverse = true;
+                    } else if (turningGreenNotReverse) {
+                        inPracticeReverse = false;
+                    } else {
+                        // After that we go with whichever wantsGreen(). This is done so
+                        // that the countdown light will turn on for both, even if only one side is
+                        // detected
+                        // However if they both want green, then give it to whoever will change first
+
+                        boolean wantsGreenReverse = wantsGreen(index, reverse);
+                        boolean wantsGreenNotReverse = wantsGreen(index, !reverse);
+                        if (wantsGreenReverse && wantsGreenNotReverse) {
+                            inPracticeReverse = signalNextStartTimes.get(index).get(false) > signalNextStartTimes
+                                    .get(index).get(true);
+                        } else if (wantsGreenReverse) {
+                            inPracticeReverse = reverse;
+                        } else if (wantsGreenNotReverse) {
+                            inPracticeReverse = !reverse;
+                        }
                     }
                 }
             }
@@ -1159,7 +1228,7 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
     private void drawOVTrafficLightSymbol(int index, float radius, boolean reverse) {
         for (int x = -1; x <= 1; x++) {
             for (int y = -1; y <= 1; y++) {
-                fill(255, 5);
+                fill(255, 3);
                 circle(x * radius, y * radius, radius);
             }
         }
@@ -1176,72 +1245,50 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
             case GREEN:
                 // So generic direction
                 fill(255, 200);
-                if (groups.get(index).size() > 1) {
-                    circle(-radius, -radius, radius);
-                    circle(0, -radius, radius);
-                    circle(radius, -radius, radius);
-                    circle(0, radius, radius);
-                } else {
-                    // switch (direction) {
-                    // case LEFT:
-                    // circle(-radius, -radius, radius);
-                    // circle(radius, radius, radius);
-                    // break;
-                    // case RIGHT:
-                    // circle(radius, -radius, radius);
-                    // circle(-radius, radius, radius);
-                    // break;
-                    // case STRAIGHT:
-                    // circle(0, -radius, radius);
-                    // circle(0, radius, radius);
-                    // break;
-                    // default:
-                    // break;
-                    // }
-                    // TODO: do
-
-                    // TEMPORARY:
-                    circle(-radius, -radius, radius);
-                    circle(0, -radius, radius);
-                    circle(radius, -radius, radius);
-                    circle(0, radius, radius);
+                switch (movementDirections.get(index)) {
+                    case LEFT:
+                        circle(-radius, -radius, radius);
+                        circle(radius, radius, radius);
+                        break;
+                    case RIGHT:
+                        circle(radius, -radius, radius);
+                        circle(-radius, radius, radius);
+                        break;
+                    case STRAIGHT:
+                        circle(0, -radius, radius);
+                        circle(0, radius, radius);
+                        break;
+                    case COMBINED:
+                        circle(-radius, -radius, radius);
+                        circle(0, -radius, radius);
+                        circle(radius, -radius, radius);
+                        circle(0, radius, radius);
+                        break;
                 }
                 break;
         }
     }
 
     private void drawTrafficLightSymbol(int index, PVector pos, color col, float signalRadius) {
-        // if (type == MovementType.CAR_RIGHT) {
-        // strokeWeight(2);
-        // stroke(col);
-        // line(pos.x - signalRadius * 0.3, pos.y + 0, pos.x + signalRadius * 0.3, pos.y
-        // + 0);
-        // line(pos.x + 0, pos.y - signalRadius * 0.3, pos.x + signalRadius * 0.3, pos.y
-        // + 0);
-        // line(pos.x + 0, pos.y + signalRadius * 0.3, pos.x + signalRadius * 0.3, pos.y
-        // + 0);
-        // } else if (type == MovementType.CAR_LEFT) {
-        // strokeWeight(2);
-        // stroke(col);
-        // line(pos.x + signalRadius * 0.3, pos.y + 0, pos.x - signalRadius * 0.3, pos.y
-        // + 0);
-        // line(pos.x + 0, pos.y - signalRadius * 0.3, pos.x - signalRadius * 0.3, pos.y
-        // + 0);
-        // line(pos.x + 0, pos.y + signalRadius * 0.3, pos.x - signalRadius * 0.3, pos.y
-        // + 0);
-        // } else {
-        // noStroke();
-        // fill(col);
-        // circle(pos, signalRadius);
-        // }
-        if (groups.get(index).size() > 1) {
-            noStroke();
-            fill(col);
-            circle(pos, signalRadius);
+        if (movementDirections.get(index) == MovementDirection.RIGHT) {
+            strokeWeight(2);
+            stroke(col);
+            line(pos.x - signalRadius * 0.3, pos.y + 0, pos.x + signalRadius * 0.3, pos.y
+                    + 0);
+            line(pos.x + 0, pos.y - signalRadius * 0.3, pos.x + signalRadius * 0.3, pos.y
+                    + 0);
+            line(pos.x + 0, pos.y + signalRadius * 0.3, pos.x + signalRadius * 0.3, pos.y
+                    + 0);
+        } else if (movementDirections.get(index) == MovementDirection.LEFT) {
+            strokeWeight(2);
+            stroke(col);
+            line(pos.x + signalRadius * 0.3, pos.y + 0, pos.x - signalRadius * 0.3, pos.y
+                    + 0);
+            line(pos.x + 0, pos.y - signalRadius * 0.3, pos.x - signalRadius * 0.3, pos.y
+                    + 0);
+            line(pos.x + 0, pos.y + signalRadius * 0.3, pos.x - signalRadius * 0.3, pos.y
+                    + 0);
         } else {
-            // TODO: do
-
-            // TEMPORARY:
             noStroke();
             fill(col);
             circle(pos, signalRadius);
@@ -1415,6 +1462,12 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
             }
             output += "\n";
 
+            output += "d";
+            if (movementDirections.containsKey(i)) {
+                output += movementDirections.get(i);
+            }
+            output += "\n";
+
             output += "s";
             if (sensors != null) {
                 for (Sensor sensor : sensors.get(i)) {
@@ -1473,6 +1526,7 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
             HashMap<Integer, ArrayList<Collision>> collisions = new HashMap<>();
             HashMap<Integer, Integer> entranceNodes = new HashMap<>();
             HashMap<Integer, Integer> sensorReverseStartIndices = new HashMap<>();
+            HashMap<Integer, MovementDirection> movementDirections = new HashMap<>();
             HashMap<Integer, ArrayList<Sensor>> sensors = null;
             int i = 0;
             while (data[count].startsWith("#")) {
@@ -1496,6 +1550,10 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
 
                 if (data[count].length() > 1)
                     sensorReverseStartIndices.put(i, Integer.parseInt(data[count].substring(1)));
+                count++;
+
+                if (data[count].length() > 1)
+                    movementDirections.put(i, MovementDirection.valueOf(data[count].substring(1)));
                 count++;
 
                 ArrayList<Sensor> sensorsGroup = getSensors(sketch, data[count], sensorsAll);
@@ -1562,7 +1620,7 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
                 return segment;
             }
         }
-        System.err.println("Couldn't find segment in Movement.findSegment for id " + id);
+        System.err.println("Couldn't find segment in Movement.findSegment for segment id " + id);
         return null;
     }
 
@@ -1572,7 +1630,7 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
                 return sensor;
             }
         }
-        System.err.println("Couldn't find sensor in Movement.findSensor for id " + id);
+        System.err.println("Couldn't find sensor in Movement.findSensor for sensor id " + id);
         return null;
     }
 
