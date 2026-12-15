@@ -1080,6 +1080,8 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
     private void drawStopline(int index, int sensorIndex) {
         if (groups.get(index).getFirst().trafficType == TrafficType.PEDESTRIAN)
             return;
+        if (!builder.drawRoads)
+            return;
 
         push();
         stroke(220, 150);
@@ -1098,7 +1100,8 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
     private void drawTrafficLight(int index, int sensorIndex, boolean reverse) {
         Segment segment = groups.get(index).getFirst();
         float rotation = sensors.get(index).get(sensorIndex).rotation + PI / 2;
-        float signalRadius = segment.segmentWidth / 2.8f;
+        // float signalRadius = segment.segmentWidth / 2.8f;
+        float signalRadius = segment.trafficType.getSegmentWidth() / 2.8f;
         float effectiveRadius = segment.trafficType == TrafficType.BIKE_2WAY ? signalRadius / 2 : signalRadius;
         float w = effectiveRadius * 0.3f;
         float h = segment.trafficType == TrafficType.PEDESTRIAN ? effectiveRadius * 1.5f : effectiveRadius * 2;

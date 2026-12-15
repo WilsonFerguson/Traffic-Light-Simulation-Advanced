@@ -8,9 +8,10 @@ class Settings extends PFunctions {
     /**
      * Statistically, how many seconds between each spawn of a road user.
      */
-    public static float trafficSpawnInterval = 2.5f;
+    public static float trafficSpawnInterval = 1f;
     public static int maxTraffic = 100;
     public static float OVSpawnChance = 0.065f;
+    public static boolean OVOnlySpawnInOVLane = true;
     /**
      * Chance that if a vulnerable user was chosen to spawn that it will actually go
      * ahead with it instead of rerolling. If this is 0 then vulnerable users will

@@ -203,6 +203,22 @@ class Sketch extends Applet {
             saveIntersection();
         } else if (keyString.equals("O") && keysPressed.contains("Ctrl")) {
             loadIntersection();
+        } else if (keyString.equals("Enter") && builder.segments.size() == 0) {
+            // Basically just load everything in and start the simulation
+            loadIntersection();
+
+            builder.referenceImageShow = true;
+            builder.drawRoads = false;
+            mode = SimulationMode.SIMULATE;
+
+            running = true;
+            addSegmentsToTrafficManager();
+            for (Button b : buttonsMode) {
+                setButtonColor(b, false);
+            }
+            setButtonColor(buttonsMode.getFirst(), true);
+
+            println("Running!");
         }
     }
 

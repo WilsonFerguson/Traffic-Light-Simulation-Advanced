@@ -883,7 +883,7 @@ class iVRI extends PComponent {
         if (sketch.mode == SimulationMode.LIGHT && mode == EditingMode.MOVEMENTS && mouseButton == LEFT
                 && !hoveringPanel()) {
             if (editingMovement != null) {
-                Segment hovered = builder.getHoveredSegment();
+                Segment hovered = builder.getHoveredSegment(TrafficType.MEDIAN);
                 if (hovered == null)
                     return;
                 ArrayList<Segment> group = editingMovement.groups.get(editingMovementGroupIndex);

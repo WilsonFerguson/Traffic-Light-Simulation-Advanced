@@ -114,7 +114,7 @@ class RoadUser extends PComponent implements EventIgnorer {
         float targetHeadingDeviation = atan2(
                 sin(targetHeading - heading),
                 cos(targetHeading - heading));
-        float targetSpeed = map(targetHeadingDeviation, 0, PI / 2.5, maxSpeed, 0);
+        float targetSpeed = map(abs(targetHeadingDeviation), 0, PI / 2.5, maxSpeed, 0);
 
         // Accelerate as if there is no reason to stop
         int accelerationDirection = targetSpeed > speed ? 1 : -1;
@@ -480,6 +480,8 @@ class RoadUser extends PComponent implements EventIgnorer {
 
         if (segmentReverse)
             targetSegmentIndex = currentSegment.path.size() - 2;
+        else
+            targetSegmentIndex = currentSegment.path.size() >= 2 ? 1 : 0;
 
         determinePotentialNextSegments();
         return false;

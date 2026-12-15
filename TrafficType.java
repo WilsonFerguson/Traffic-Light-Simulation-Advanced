@@ -41,7 +41,24 @@ enum TrafficType {
                 throw new RuntimeException("getWidth() was called for TrafficType MEDIAN");
         }
 
-        throw new RuntimeException("Somehow getLength() could not find a value for TrafficType " + this);
+        throw new RuntimeException("Somehow getWidth() could not find a value for TrafficType " + this);
+    }
+
+    public float getSegmentWidth() {
+        switch (this) {
+            case CAR, OV:
+                return Settings.segmentWidthCar;
+            case BIKE_1WAY:
+                return Settings.segmentWidthBike1Way;
+            case BIKE_2WAY:
+                return Settings.segmentWidthBike2Way;
+            case PEDESTRIAN:
+                return Settings.segmentWidthPedestrian;
+            case MEDIAN:
+                return Settings.segmentWidthMedian;
+        }
+
+        throw new RuntimeException("Somehow getSegmentWidth() could not find a value for TrafficType " + this);
     }
 
     public float getAcceleration() {

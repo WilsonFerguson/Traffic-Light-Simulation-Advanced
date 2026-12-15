@@ -362,6 +362,18 @@ class Builder extends PComponent {
         return null;
     }
 
+    public Segment getHoveredSegment(TrafficType... excludedTrafficTypes) {
+        HashSet<TrafficType> excludedTypes = new HashSet<TrafficType>(Arrays.asList(excludedTrafficTypes));
+        for (Segment segment : segments) {
+            if (excludedTypes.contains(segment.trafficType))
+                continue;
+            if (segment.hovering(cursor.pos))
+                return segment;
+        }
+
+        return null;
+    }
+
     public Segment getHoveredSegment(Segment... excludedSegments) {
         for (Segment segment : segments) {
             boolean cancel = false;

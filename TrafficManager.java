@@ -78,9 +78,10 @@ public class TrafficManager extends PComponent {
                 continue;
 
             RoadUser roadUser = new RoadUser(this, segment);
-            if (random(1) < Settings.OVSpawnChance
-                    && (segment.trafficType == TrafficType.OV || segment.trafficType == TrafficType.CAR))
-                roadUser.setType(TrafficType.OV);
+            if (segment.trafficType == TrafficType.CAR && !Settings.OVOnlySpawnInOVLane) {
+                if (random(1) < Settings.OVSpawnChance)
+                    roadUser.setType(TrafficType.OV);
+            }
             traffic.add(roadUser);
 
             return roadUser;
