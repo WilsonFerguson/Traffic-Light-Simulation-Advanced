@@ -8,17 +8,22 @@ class Settings extends PFunctions {
     /**
      * Statistically, how many seconds between each spawn of a road user.
      */
-    public static float trafficSpawnInterval = 1f;
+    public static float trafficSpawnInterval = 2f;
     public static int maxTraffic = 100;
-    public static float OVSpawnChance = 0.065f;
+    /**
+     * OV will only be allowed to spawn in either dedicated OV lanes or in a car
+     * lane s.t. the intersection then contains an OV lane (such as a car right + OV
+     * straight movement)
+     */
     public static boolean OVOnlySpawnInOVLane = true;
     /**
-     * Chance that if a vulnerable user was chosen to spawn that it will actually go
-     * ahead with it instead of rerolling. If this is 0 then vulnerable users will
-     * never spawn, if it's 1 then they will never get rerolled (and thereby have
-     * the same spawn chance as cars)
+     * Chance that the road user to be spawned will be ov.
      */
-    public static float vulnerableSpawnChance = 0.6f;
+    public static float OVSpawnChance = 0.07f;
+    /**
+     * Chance that the road user to be spawned will be vulnerable.
+     */
+    public static float vulnerableSpawnChance = 0.3f;
 
     public static float sizeAnchor = 1.5f * pixelsPerMeter;
     public static float segmentWidthCar = 3 * pixelsPerMeter;

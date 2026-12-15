@@ -53,7 +53,7 @@ class Builder extends PComponent {
         cursor = new Cursor(this);
 
         try {
-            referenceImage = ImageIO.read(new File("images/intersection.png"));
+            referenceImage = ImageIO.read(new File("images/intersection" + sketch.intersectionData + ".png"));
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -783,6 +783,8 @@ class Builder extends PComponent {
     }
 
     private void makeTJunction(Segment hovered, Segment comingIn, Anchor anchor) {
+        if (comingIn.trafficType == TrafficType.MEDIAN)
+            return;
         Segment next = splitSegment(hovered, anchor);
         comingIn.addSegmentNext(next);
     }

@@ -4,8 +4,10 @@ import java.util.*;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import javax.imageio.ImageIO;
-import java.io.File;
-import java.io.IOException;
+import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 
 class Sketch extends Applet {
 
@@ -21,6 +23,8 @@ class Sketch extends Applet {
 
     PVector translation = PVector.zero();
     float scale = 0;
+
+    int intersectionData = 12;
 
     public void setup() {
         size(1200, 1200);
@@ -246,24 +250,31 @@ class Sketch extends Applet {
             text += "\n";
         }
 
-        saveStrings(text.split("\n"), "intersection_data/" + name + ".txt");
+        Path folder = Paths.get("intersection_data" + intersectionData);
+        try {
+            Files.createDirectories(folder);
+        } catch (Exception e) {
+        }
+        saveStrings(text.split("\n"), "intersection_data" + intersectionData + "/" + name + ".txt");
     }
 
     private void loadIntersection() {
+        String path = "intersection_data" + intersectionData + "/";
+
         // First pass loading in segments
-        Segment.loadIntersectionFirstPass(this, "intersection_data/segments.txt");
+        Segment.loadIntersectionFirstPass(this, path + "segments.txt");
 
         // Full loading of anchors (possible now that segments are made)
-        Anchor.loadIntersection(this, "intersection_data/anchors.txt");
+        Anchor.loadIntersection(this, path + "anchors.txt");
 
         // Full loading of sensors (possible now that segments are made)
-        ArrayList<Sensor> sensors = Sensor.loadIntersection(this, "intersection_data/sensors.txt");
+        ArrayList<Sensor> sensors = Sensor.loadIntersection(this, path + "sensors.txt");
 
         // Full loading of movements (possible now that segments are made)
-        Movement.loadIntersection(this, sensors, "intersection_data/movements.txt");
+        Movement.loadIntersection(this, sensors, path + "movements.txt");
 
         // Second pass loading in segments
-        Segment.loadIntersectionSecondPass(this, "intersection_data/segments.txt");
+        Segment.loadIntersectionSecondPass(this, path + "segments.txt");
 
         setupIVRI();
     }

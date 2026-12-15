@@ -9,7 +9,7 @@ class RoadUser extends PComponent implements EventIgnorer {
     boolean stopping = false;
 
     TrafficType type;
-    boolean ovExclusive;
+    boolean ovExclusive = true;
 
     Segment currentSegment;
     ArrayList<Segment> potentialNextSegments;
@@ -39,11 +39,6 @@ class RoadUser extends PComponent implements EventIgnorer {
     public RoadUser(TrafficManager trafficManager, Segment openingSegment, boolean isOV) {
         this.trafficManager = trafficManager;
 
-        type = openingSegment.trafficType;
-        if (isOV || type == TrafficType.OV)
-            type = TrafficType.OV;
-        setType(type);
-
         currentSegment = openingSegment;
         if (openingSegment.trafficType == TrafficType.BIKE_2WAY
                 || openingSegment.trafficType == TrafficType.PEDESTRIAN) {
@@ -54,6 +49,11 @@ class RoadUser extends PComponent implements EventIgnorer {
             }
         }
 
+        type = openingSegment.trafficType;
+        if (isOV || type == TrafficType.OV)
+            type = TrafficType.OV;
+        setType(type);
+
         pos = openingSegment.getStartNode().copy();
         heading = openingSegment.startHeading;
         if (segmentReverse) {
@@ -63,7 +63,8 @@ class RoadUser extends PComponent implements EventIgnorer {
         }
         pos.sub(PVector.fromAngle(heading).mult(length / 2));
 
-        determinePotentialNextSegments();
+        // determinePotentialNextSegments(); // No need for this because setType does it
+        // now
         targetSegmentIndex = segmentReverse ? currentSegment.path.size() - 2 : 1;
 
         if (type.isVulnerable()) {
@@ -278,7 +279,7 @@ class RoadUser extends PComponent implements EventIgnorer {
                 if (roadUser.currentSegment != segment)
                     continue;
 
-                // Check where this road user has already exited the intersection
+                // Check whether this road user has already exited the intersection
                 boolean exiting = false;
                 if (!roadUser.segmentReverse) {
                     exiting = anchor.beginSegments.contains(roadUser.currentSegment);
@@ -309,8 +310,8 @@ class RoadUser extends PComponent implements EventIgnorer {
                 }
             }
             if (closestCar != null) {
-                float theirTimeToIntersection = closestDistance / closestCar.maxSpeed - timeMargin;
-                float theirTimeToClearIntersection = theirTimeToIntersection + closestCar.length / closestCar.maxSpeed
+                float theirTimeToIntersection = closestDistance / closestCar.speed - timeMargin;
+                float theirTimeToClearIntersection = theirTimeToIntersection + closestCar.length / closestCar.speed
                         + timeMargin;
                 PVector targetNode = segment.getEndNode();
                 float myTimeToIntersection = (PVector.dist(pos, targetNode) - length / 2) / speed;
@@ -680,5 +681,7 @@ class RoadUser extends PComponent implements EventIgnorer {
         maxSpeed = type.getMaxSpeed() * random(1 + (-Settings.variationMaxSpeed / 3), 1 + Settings.variationMaxSpeed);
         reactionTime = Settings.reactionTime
                 * random(1 + (-Settings.variationReactionTime / 2), 1 + Settings.variationReactionTime);
+
+        determinePotentialNextSegments();
     }
 }

@@ -733,10 +733,21 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
         if (!vulnerableOnly) {
             for (int i = 0; i < groups.size(); i++) {
                 ArrayList<Segment> group = groups.get(i);
-                if (group.size() == 1)
-                    makeSensorIndividualSegment(group.getFirst(), i, -1);
-                else
+                if (group.size() == 1) {
+                    // Check to see if we have that specific case where this movement is both a
+                    // straight for OV and a turn for cars (as an example). If this is true and we
+                    // are the car one, then we are allowed to add a queue sensor (which is what
+                    // this parameter controls essentially)
+                    boolean ovStraightCarTurn = false;
+                    if (groups.size() == 2 && i == 1 && groups.get(0).getFirst().trafficType == TrafficType.OV
+                            && group.getFirst().trafficType == TrafficType.CAR) {
+                        ovStraightCarTurn = true;
+                    }
+
+                    makeSensorIndividualSegment(group.getFirst(), i, -1, ovStraightCarTurn);
+                } else {
                     makeSensors(i);
+                }
             }
         } else {
             if (allMovements.getFirst().trafficType == TrafficType.BIKE_2WAY) {
@@ -789,6 +800,10 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
     }
 
     private void makeSensorIndividualSegment(Segment segment, int arrayIndex, int start) {
+        makeSensorIndividualSegment(segment, arrayIndex, start, false);
+    }
+
+    private void makeSensorIndividualSegment(Segment segment, int arrayIndex, int start, boolean ovStraightCarTurn) {
         if (!sensors.containsKey(arrayIndex))
             sensors.put(arrayIndex, new ArrayList<>());
 
@@ -818,7 +833,7 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
                 return;
             Segment lastUsedSegment = segment;
             segment = segment.segmentsPrevious.iterator().next();
-            if (segment.segmentsNext.size() != 1)
+            if (segment.segmentsNext.size() != 1 && !ovStraightCarTurn)
                 return;
 
             if (start + minGapNodes + minLengthNodes > segment.path.size())
@@ -1110,8 +1125,20 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
 
         PVector translation = segment.getNode(sensors.get(index).get(sensorIndex).nodeIndexEnd).copy();
         translation.add(PVector.fromAngle(rotation).rotate(PI / 2).mult(h * 1.3));
+        // Move 2 way bike lights to the side
         if (segment.trafficType == TrafficType.BIKE_2WAY) {
             translation.add(PVector.fromAngle(rotation).mult(segment.segmentWidth / 4));
+        }
+        // Move OV lights up
+        if (segment.trafficType == TrafficType.OV) {
+            translation.sub(PVector.fromAngle(rotation).rotate(PI / 2).mult(signalRadius));
+        }
+        // Move OV lights to the left/right if there's also a car light
+        if (groups.size() >= 2 && segment.trafficType == TrafficType.OV && !mustWait) {
+            // If the car light is right turn, then we need to be on the right (here we just
+            // assume a group.size of 2 honestly)
+            int multiplier = movementDirections.get(1) == MovementDirection.RIGHT ? 1 : -1;
+            translation.add(PVector.fromAngle(rotation).mult(multiplier * signalRadius * 2));
         }
 
         translate(translation);

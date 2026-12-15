@@ -52,10 +52,15 @@ public class TrafficManager extends PComponent {
     }
 
     public RoadUser spawnTraffic() {
-        ArrayList<Segment> allowableSegments = new ArrayList<Segment>();
+        ArrayList<Segment> segmentsOV = new ArrayList<>();
+        ArrayList<Segment> segmentsVulnerable = new ArrayList<>();
+        ArrayList<Segment> segmentsCar = new ArrayList<>();
 
         int earliestIndexAllowed = 2;
         for (Segment segment : segmentsOpeningAll) {
+            if (segment.trafficType == TrafficType.MEDIAN)
+                continue;
+
             boolean invalid = false;
             for (RoadUser roadUser : traffic) {
                 if (roadUser.currentSegment != segment)
@@ -66,26 +71,94 @@ public class TrafficManager extends PComponent {
                     break;
                 }
             }
-            if (!invalid)
-                allowableSegments.add(segment);
+            if (!invalid) {
+                switch (segment.trafficType) {
+                    case CAR:
+                        segmentsCar.add(segment);
+                        break;
+                    case OV:
+                        segmentsOV.add(segment);
+                        break;
+                    default:
+                        segmentsVulnerable.add(segment);
+                        break;
+                }
+
+                // TODO: This gives rise to one problem: if we do this and end up adding it to
+                // segmentsOV and we have !Settings.OVOnlySpawnInOVLane, then this lane will be
+                // double counted and thus have a slightly higher chance of spawning here
+                if (segment.trafficType == TrafficType.CAR) {
+                    // We need to see if at the intersection this segment splits into car & OV, if
+                    // so we can allow buses to spawn in this lane (even if
+                    // Settings.OVOnlySpawnInOVLane == true)
+                    Segment temp = segment;
+                    while (temp.segmentsNextOptions.size() == 1) {
+                        temp = temp.segmentsNextOptions.iterator().next();
+                    }
+                    for (Segment s : temp.segmentsNextOptions) {
+                        if (s.trafficType == TrafficType.OV) {
+                            segmentsOV.add(segment);
+                            break;
+                        }
+                    }
+                }
+            }
         }
-        if (allowableSegments.size() == 0)
+        if (segmentsOV.size() == 0 && segmentsCar.size() == 0 && segmentsVulnerable.size() == 0)
             return null;
 
-        while (true) {
-            Segment segment = allowableSegments.get(floor(random(0, allowableSegments.size())));
-            if (segment.trafficType.isVulnerable() && random(1) > Settings.vulnerableSpawnChance)
-                continue;
-
-            RoadUser roadUser = new RoadUser(this, segment);
-            if (segment.trafficType == TrafficType.CAR && !Settings.OVOnlySpawnInOVLane) {
-                if (random(1) < Settings.OVSpawnChance)
-                    roadUser.setType(TrafficType.OV);
+        TrafficType type = null;
+        boolean rollVulnerable = !segmentsVulnerable.isEmpty() && Settings.vulnerableSpawnChance > 0;
+        if (rollVulnerable) {
+            if (random(1) < Settings.vulnerableSpawnChance) {
+                // We set pedestrian as placeholder for a vulnerable user
+                type = TrafficType.PEDESTRIAN;
             }
-            traffic.add(roadUser);
-
-            return roadUser;
         }
+        // We aren't vulnerable so now we decide if we are car or bus
+        if (type == null) {
+            type = TrafficType.CAR;
+            boolean canSpawnOV = !segmentsOV.isEmpty() || (!segmentsCar.isEmpty() && !Settings.OVOnlySpawnInOVLane);
+
+            // If we had to roll for vulnerability then we need to boost the chance of
+            // getting OV in order for the true percentage to be equal to the setting. If we
+            // never did the vulnerable user roll, then we just use the normal chance
+            float denominator = rollVulnerable ? 1 - Settings.vulnerableSpawnChance : 1;
+            if (canSpawnOV && random(1) < Settings.OVSpawnChance / denominator) {
+                type = TrafficType.OV;
+            }
+        }
+
+        RoadUser roadUser = null;
+        if (type.isVulnerable()) {
+            Segment segment = segmentsVulnerable.get(floor(random(0, segmentsVulnerable.size())));
+            roadUser = new RoadUser(this, segment);
+        } else if (type == TrafficType.OV) {
+            if (Settings.OVOnlySpawnInOVLane) {
+                Segment segment = segmentsOV.get(floor(random(0, segmentsOV.size())));
+                roadUser = new RoadUser(this, segment);
+
+                // Read the javadoc for the Settings.OVOnlySpawnInOVLane for why this would
+                // happen. Set ovExlusive = true so that it must take that OV lane.
+                if (segment.trafficType == TrafficType.CAR) {
+                    roadUser.ovExclusive = true;
+                    roadUser.setType(TrafficType.OV);
+                }
+            } else {
+                ArrayList<Segment> options = new ArrayList<>(segmentsCar);
+                options.addAll(segmentsOV);
+
+                Segment segment = options.get(floor(random(0, options.size())));
+                roadUser = new RoadUser(this, segment);
+                roadUser.setType(TrafficType.OV);
+            }
+        } else {
+            Segment segment = segmentsCar.get(floor(random(0, segmentsCar.size())));
+            roadUser = new RoadUser(this, segment);
+        }
+
+        traffic.add(roadUser);
+        return roadUser;
     }
 
     public RoadUser spawnTraffic(TrafficType type) {
