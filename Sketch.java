@@ -232,6 +232,12 @@ class Sketch extends Applet {
     }
 
     private void saveIntersection() {
+        Path folder = Paths.get("intersection_data" + intersectionData);
+        try {
+            Files.createDirectories(folder);
+        } catch (Exception e) {
+        }
+
         saveIntersectionSaveable(builder.anchors, "anchors");
         saveIntersectionSaveable(builder.segments, "segments");
 
@@ -244,6 +250,7 @@ class Sketch extends Applet {
         saveIntersectionSaveable(sensors, "sensors");
 
         saveIntersectionSaveable(iVRI.movements, "movements");
+        saveIntersectionSaveable(iVRI.phases, "phases");
 
         println("Saved!");
     }
@@ -255,11 +262,6 @@ class Sketch extends Applet {
             text += "\n";
         }
 
-        Path folder = Paths.get("intersection_data" + intersectionData);
-        try {
-            Files.createDirectories(folder);
-        } catch (Exception e) {
-        }
         saveStrings(text.split("\n"), "intersection_data" + intersectionData + "/" + name + ".txt");
     }
 
@@ -277,6 +279,8 @@ class Sketch extends Applet {
 
         // Full loading of movements (possible now that segments are made)
         Movement.loadIntersection(this, sensors, path + "movements.txt");
+
+        Phase.loadIntersection(this, path + "phases.txt");
 
         // Second pass loading in segments
         Segment.loadIntersectionSecondPass(this, path + "segments.txt");

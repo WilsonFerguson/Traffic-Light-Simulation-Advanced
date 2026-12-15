@@ -951,8 +951,7 @@ class iVRI extends PComponent {
         // float w = buttonWidth * 4 + margin * 2 + margin * 6;
         float w = buttonWidth * 2 + margin * 2;
 
-        Button button = new Button(w / 2 + marginPanel, y, w, buttonWidth + margin * 2,
-                phases.getLast().name).setCornerRadius(0);
+        Button button = new Button(w / 2 + marginPanel, y, w, buttonWidth + margin * 2, phase.name).setCornerRadius(0);
         button.onClick(new Runnable() {
             @Override
             public void run() {
@@ -1047,6 +1046,10 @@ class iVRI extends PComponent {
 
         // Remove the phase
         if (editingPhase == phase) {
+            for (int i = 0; i < movements.size(); i++) {
+                if (phase.movements.contains(movements.get(i)))
+                    setButtonColor(buttonsSelectableMovements.get(i), false);
+            }
             editingPhase = null;
         }
         phases.remove(phase);

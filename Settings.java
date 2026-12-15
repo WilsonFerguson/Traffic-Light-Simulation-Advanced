@@ -25,6 +25,33 @@ class Settings extends PFunctions {
      */
     public static float vulnerableSpawnChance = 0.3f;
 
+    public static float phaseDurationMinimum = 0 * 60;
+    public static float phaseDurationMaximum = 15 * 60;
+
+    public static float yellowTime = 2.5f;
+    public static float greenTimeMinimum = 4f;
+    public static float redTimeMinimum = 1f;
+    /**
+     * How long the light must be red before the kopLus is used
+     */
+    public static float minimumRedTimeBeforeDetection = 0.5f;
+
+    /**
+     * How long it must be since all sensors were detected for the light to be
+     * allowed to turn yellow (of course time to the intersection is also considered
+     * and whichever is larger is used)
+     */
+    public static int noDetectionTime = 1 * 60;
+
+    public static int weightsDetectedCount = 4;
+    public static int weightsWaitTime = 2;
+    /**
+     * The idea for making this one the same value as weightsWaitTime is because
+     * both are just about literally waiting for x number of seconds before a green
+     */
+    public static int weightsTimeUntilGreen = 2;
+    public static int weightsQueueSensor = 21;
+
     public static float sizeAnchor = 1.5f * pixelsPerMeter;
     public static float segmentWidthCar = 3 * pixelsPerMeter;
     public static float segmentWidthBike1Way = 2 * pixelsPerMeter;
@@ -76,14 +103,6 @@ class Settings extends PFunctions {
     public static float variationMaxSpeed = 0.22f;
     public static float variationReactionTime = 0.2f;
 
-    public static float yellowTime = 2.5f;
-    public static float greenTimeMinimum = 4f;
-    public static float redTimeMinimum = 1f;
-    /**
-     * How long the light must be red before the kopLus is used
-     */
-    public static float minimumRedTimeBeforeDetection = 0.5f;
-
     public static color lightGreen = new color(0, 135, 84);
     public static color lightYellow = new color(247, 181, 0);
     public static color lightRed = new color(187, 30, 16);
@@ -95,17 +114,6 @@ class Settings extends PFunctions {
      * How many frames in between each toggle of on or off of the pedestrian light.
      */
     public static int lightPedestrianFlashInterval = 17;
-
-    public static int weightsDetectedCount = 4;
-    public static int weightsWaitTime = 2;
-    /**
-     * The idea for making this one the same value as weightsWaitTime is because
-     * both are just about literally waiting for x number of seconds before a green
-     */
-    public static int weightsTimeUntilGreen = 2;
-    public static int weightsQueueSensor = 21;
-
-    public static int noDetectionTime = 1 * 60;
 
     public static color controlPointColor = new color(173, 68, 199);
 
