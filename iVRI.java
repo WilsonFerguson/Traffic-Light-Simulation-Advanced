@@ -19,15 +19,24 @@ class iVRI extends PComponent {
     float padding;
     float marginPanel = 10;
     Panel panelModeSwitch;
+
     ArrayList<Button> buttonsMode = new ArrayList<>();
     ArrayList<Panel> panelsMovementNames = new ArrayList<>();
     ArrayList<Panel> panelsMovementSegments = new ArrayList<>();
     Button buttonAddMovement;
-    Button buttonRemoveAll;
+    Button buttonRemoveAllMovements;
+
+    ArrayList<Button> buttonsPhases = new ArrayList<>();
+    ArrayList<Button> buttonsSelectableMovements = new ArrayList<>();
+    Button buttonAddPhase;
+    Button buttonRemoveAllPhases;
+
     int movementIDCounter = 0;
+    int phaseIDCounter = 0;
 
     Movement editingMovement;
     int editingMovementGroupIndex;
+    Phase editingPhase;
 
     Movement toDeleteMovement = null;
     Panel toDeleteMovementsPanel = null;
@@ -113,6 +122,8 @@ class iVRI extends PComponent {
 
         createPanelModeSwitch();
         createPanelsMovements();
+        createButtonsPhases();
+        setActiveUI(false);
     }
 
     public void update() {
@@ -133,6 +144,27 @@ class iVRI extends PComponent {
                     for (Segment segment : editingMovement.groups.get(editingMovementGroupIndex)) {
                         segment.highlight();
                     }
+                }
+            }
+        } else if (mode == EditingMode.PHASES) {
+            if (editingPhase != null) {
+                for (Movement movement : editingPhase.movements) {
+                    for (ArrayList<Segment> segments : movement.groups) {
+                        for (Segment segment : segments) {
+                            segment.highlight();
+                        }
+                    }
+                }
+            }
+
+            for (int i = 0; i < movements.size(); i++) {
+                if (buttonsSelectableMovements.get(i).hover()) {
+                    for (ArrayList<Segment> segments : movements.get(i).groups) {
+                        for (Segment segment : segments) {
+                            segment.highlightSemi();
+                        }
+                    }
+                    break;
                 }
             }
         }
@@ -358,6 +390,16 @@ class iVRI extends PComponent {
         for (Button button : buttonsMode) {
             button.setActive(active);
         }
+
+        if (!active || mode == EditingMode.MOVEMENTS) {
+            setActiveUIModeMovements(active);
+        }
+        if (!active || mode == EditingMode.PHASES) {
+            setActiveUIModePhases(active);
+        }
+    }
+
+    private void setActiveUIModeMovements(boolean active) {
         for (Panel panel : panelsMovementNames) {
             panel.setActive(active);
             for (UIElement element : panel.getElements()) {
@@ -371,7 +413,18 @@ class iVRI extends PComponent {
             }
         }
         buttonAddMovement.setActive(active);
-        buttonRemoveAll.setActive(active);
+        buttonRemoveAllMovements.setActive(active);
+    }
+
+    private void setActiveUIModePhases(boolean active) {
+        for (Button button : buttonsPhases) {
+            button.setActive(active);
+        }
+        for (Button button : buttonsSelectableMovements) {
+            button.setActive(active);
+        }
+        buttonAddPhase.setActive(active);
+        buttonRemoveAllPhases.setActive(active);
     }
 
     public void show() {
@@ -387,14 +440,27 @@ class iVRI extends PComponent {
 
         if (panelModeSwitch != null) {
             panelModeSwitch.draw();
-            for (Panel panel : panelsMovementNames) {
-                panel.draw();
+
+            if (mode == EditingMode.MOVEMENTS) {
+                for (Panel panel : panelsMovementNames) {
+                    panel.draw();
+                }
+
+                for (Panel panel : panelsMovementSegments) {
+                    panel.draw();
+                }
+                buttonAddMovement.draw();
+                buttonRemoveAllMovements.draw();
+            } else if (mode == EditingMode.PHASES) {
+                for (Button button : buttonsPhases) {
+                    button.draw();
+                }
+                for (Button button : buttonsSelectableMovements) {
+                    button.draw();
+                }
+                buttonAddPhase.draw();
+                buttonRemoveAllPhases.draw();
             }
-            for (Panel panel : panelsMovementSegments) {
-                panel.draw();
-            }
-            buttonAddMovement.draw();
-            buttonRemoveAll.draw();
         }
     }
 
@@ -665,8 +731,14 @@ class iVRI extends PComponent {
                     }
                     setButtonColor(button, true);
 
+                    // TODO: Probably shouldn't call this every single time because what if we
+                    // manually change, for example, the sensor locations. So only do this at the
+                    // start I guess? And then if we add a new movement, only calculate its details
                     if (mode == EditingMode.PHASES)
                         calculateMovementDetails();
+
+                    setActiveUIModeMovements(mode == EditingMode.MOVEMENTS);
+                    setActiveUIModePhases(mode == EditingMode.PHASES);
                 }
             });
 
@@ -679,7 +751,7 @@ class iVRI extends PComponent {
         buttonAddMovement = new Button(buttonWidth / 2 + marginPanel,
                 sketch.modePanel.pos.y + sketch.modePanel.size.y / 2 + marginPanel + buttonWidth / 2, buttonWidth,
                 buttonWidth, "+");
-        buttonRemoveAll = new Button(buttonWidth / 2 + marginPanel + buttonWidth + marginPanel,
+        buttonRemoveAllMovements = new Button(buttonWidth / 2 + marginPanel + buttonWidth + marginPanel,
                 sketch.modePanel.pos.y + sketch.modePanel.size.y / 2 + marginPanel + buttonWidth / 2, buttonWidth,
                 buttonWidth, "X");
 
@@ -689,7 +761,7 @@ class iVRI extends PComponent {
                 makeNewMovement();
             }
         });
-        buttonRemoveAll.onClick(new Runnable() {
+        buttonRemoveAllMovements.onClick(new Runnable() {
             @Override
             public void run() {
                 deleteAllMovements();
@@ -698,16 +770,47 @@ class iVRI extends PComponent {
 
         for (Movement movement : movements) {
             createPanelMovement(movement);
+            createButtonMovement(movement);
+        }
+    }
+
+    public void createButtonsPhases() {
+        buttonAddPhase = new Button(buttonWidth / 2 + marginPanel,
+                sketch.modePanel.pos.y + sketch.modePanel.size.y / 2 + marginPanel + buttonWidth / 2, buttonWidth,
+                buttonWidth, "+");
+        buttonRemoveAllPhases = new Button(buttonWidth / 2 + marginPanel + buttonWidth + marginPanel,
+                sketch.modePanel.pos.y + sketch.modePanel.size.y / 2 + marginPanel + buttonWidth / 2, buttonWidth,
+                buttonWidth, "X");
+
+        buttonAddPhase.onClick(new Runnable() {
+            @Override
+            public void run() {
+                makeNewPhase();
+            }
+        });
+        buttonRemoveAllPhases.onClick(new Runnable() {
+            @Override
+            public void run() {
+                deleteAllPhases();
+            }
+        });
+
+        for (Phase phase : phases) {
+            createButtonPhase(phase);
         }
     }
 
     private void makeNewMovement() {
-        Movement movement = new Movement(movementIDCounter, "Mov. " + str(movements.size() + 1), iVRI.this, sketch);
+        Movement movement = new Movement(movementIDCounter, "Mov. " + str(movements.size() + 1), this, sketch);
         movementIDCounter++;
         movements.add(movement);
         createPanelMovement(movement);
+        createButtonMovement(movement);
     }
 
+    /**
+     * Creates the Movement panel for the Movements mode
+     */
     private void createPanelMovement(Movement movement) {
         float baseY = (panelsMovementNames.size() > 0) ? panelsMovementNames.getLast().pos.y : sketch.modePanel.pos.y;
         float y = baseY + sketch.modePanel.size.y / 2 + marginPanel + margin + buttonWidth / 2;
@@ -722,6 +825,7 @@ class iVRI extends PComponent {
             @Override
             public void run() {
                 movement.name = name.getText();
+                buttonsPhases.get(movements.indexOf(movement)).setText(name.getText());
             }
         });
         Button forceWait = new Button(calculateButtonX(3.5f, buttonWidth, margin), 0, buttonWidth * 2 + margin * 2,
@@ -784,7 +888,39 @@ class iVRI extends PComponent {
         panelsMovementSegments.add(movementsPanel);
 
         buttonAddMovement.pos.y += nameAndWait.size.y + marginPanel;
-        buttonRemoveAll.pos.y += nameAndWait.size.y + marginPanel;
+        buttonRemoveAllMovements.pos.y += nameAndWait.size.y + marginPanel;
+    }
+
+    /**
+     * Creates the Movement button for the Phases mode. Must be called after
+     * createPanelMovement.
+     */
+    private void createButtonMovement(Movement movement) {
+        float baseY = (buttonsSelectableMovements.size() > 0) ? buttonsSelectableMovements.getLast().pos.y
+                : sketch.modePanel.pos.y;
+        float y = baseY + sketch.modePanel.size.y / 2 + marginPanel + margin + buttonWidth / 2;
+        // We do margin * 6 because we are trying to make a panel of 4 1x1 buttons wide
+        // which totals 3 gaps in between, each gap is margin * 2
+        float w = buttonWidth * 2 + margin * 2;
+
+        Button button = new Button(width - w / 2 - marginPanel, y, w, buttonWidth + margin * 2, movement.name)
+                .setCornerRadius(0);
+        button.onClick(new Runnable() {
+            @Override
+            public void run() {
+                if (editingPhase == null)
+                    return;
+
+                if (editingPhase.movements.contains(movement)) {
+                    editingPhase.movements.remove(movement);
+                    setButtonColor(button, false);
+                } else {
+                    editingPhase.movements.add(movement);
+                    setButtonColor(button, true);
+                }
+            }
+        });
+        buttonsSelectableMovements.add(button);
     }
 
     private Button createNewGroup(Movement movement, Panel movementsPanel, Button newMovement, Button deleteMovement) {
@@ -798,6 +934,44 @@ class iVRI extends PComponent {
                 movementsPanel.pos.y);
 
         return button;
+    }
+
+    private void makeNewPhase() {
+        Phase phase = new Phase(phaseIDCounter, "Phase " + str(phases.size() + 1), this, sketch);
+        phaseIDCounter++;
+        phases.add(phase);
+        createButtonPhase(phase);
+    }
+
+    private void createButtonPhase(Phase phase) {
+        float baseY = (buttonsPhases.size() > 0) ? buttonsPhases.getLast().pos.y : sketch.modePanel.pos.y;
+        float y = baseY + sketch.modePanel.size.y / 2 + marginPanel + margin + buttonWidth / 2;
+        // We do margin * 6 because we are trying to make a panel of 4 1x1 buttons wide
+        // which totals 3 gaps in between, each gap is margin * 2
+        // float w = buttonWidth * 4 + margin * 2 + margin * 6;
+        float w = buttonWidth * 2 + margin * 2;
+
+        Button button = new Button(w / 2 + marginPanel, y, w, buttonWidth + margin * 2,
+                phases.getLast().name).setCornerRadius(0);
+        button.onClick(new Runnable() {
+            @Override
+            public void run() {
+                editingPhase = phase;
+
+                for (Button b : buttonsPhases) {
+                    setButtonColor(b, false);
+                }
+                setButtonColor(button, true);
+
+                for (int i = 0; i < movements.size(); i++) {
+                    setButtonColor(buttonsSelectableMovements.get(i), phase.movements.contains(movements.get(i)));
+                }
+            }
+        });
+        buttonsPhases.add(button);
+
+        buttonAddPhase.pos.y += button.size.y + marginPanel;
+        buttonRemoveAllPhases.pos.y += button.size.y + marginPanel;
     }
 
     private void deleteAllMovements() {
@@ -822,14 +996,21 @@ class iVRI extends PComponent {
         int index = panelsMovementSegments.indexOf(movementsPanel);
         panelsMovementSegments.remove(index);
         panelsMovementNames.remove(index);
+        movementsPanel = null;
 
-        // Slide all of the other panels down
+        // Removing the movement button in the phases mode
+        buttonsSelectableMovements.get(index).setActive(false);
+        buttonsSelectableMovements.get(index).delete();
+        buttonsSelectableMovements.remove(index);
+
+        // Slide all of the other panels & selectable movement buttons down
         for (int i = index; i < panelsMovementSegments.size(); i++) {
             panelsMovementSegments.get(i).setPos(PVector.sub(panelsMovementSegments.get(i).pos, posChange));
             panelsMovementNames.get(i).setPos(PVector.sub(panelsMovementNames.get(i).pos, posChange));
+            buttonsSelectableMovements.get(i).setPos(PVector.sub(buttonsSelectableMovements.get(i).pos, posChange));
         }
         buttonAddMovement.setPos(PVector.sub(buttonAddMovement.pos, posChange));
-        buttonRemoveAll.setPos(PVector.sub(buttonRemoveAll.pos, posChange));
+        buttonRemoveAllMovements.setPos(PVector.sub(buttonRemoveAllMovements.pos, posChange));
 
         // Remove the movement
         if (editingMovement == movement) {
@@ -838,6 +1019,38 @@ class iVRI extends PComponent {
         }
         movements.remove(movement);
         movement = null;
+    }
+
+    private void deleteAllPhases() {
+        while (phases.size() > 0) {
+            deletePhase(phases.getLast(), buttonsPhases.getLast());
+        }
+        phaseIDCounter = 0;
+    }
+
+    private void deletePhase(Phase phase, Button phaseButton) {
+        PVector posChange = new PVector(0, sketch.modePanel.size.y / 2 + marginPanel + margin + buttonWidth / 2);
+
+        // Remove the panel
+        phaseButton.setActive(false);
+        phaseButton.delete();
+        int index = buttonsPhases.indexOf(phaseButton);
+        buttonsPhases.remove(index);
+        phaseButton = null;
+
+        // Slide all of the other buttons down
+        for (int i = index; i < buttonsPhases.size(); i++) {
+            buttonsPhases.get(i).setPos(PVector.sub(buttonsPhases.get(i).pos, posChange));
+        }
+        buttonAddPhase.setPos(PVector.sub(buttonAddPhase.pos, posChange));
+        buttonRemoveAllPhases.setPos(PVector.sub(buttonRemoveAllPhases.pos, posChange));
+
+        // Remove the phase
+        if (editingPhase == phase) {
+            editingPhase = null;
+        }
+        phases.remove(phase);
+        phase = null;
     }
 
     private Button createMovementButton(Panel panel, Movement movement, int index, PVector pos) {

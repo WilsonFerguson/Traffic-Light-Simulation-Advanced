@@ -439,8 +439,13 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
         for (int i = groups.size() - 1; i >= 0; i--) {
             if (groups.get(i).size() == 0) {
                 groups.remove(i);
+                // TODO: Also have to remove this specific group button from the iVRI.Movements
+                // panels
             }
         }
+
+        if (groups.size() == 0)
+            return;
 
         populateAllMovements();
 
@@ -450,6 +455,9 @@ class Movement extends PComponent implements EventIgnorer, Saveable {
     }
 
     public void calculateDetails() {
+        if (groups.size() == 0)
+            return;
+
         calculateDelays();
         calculateClearanceTimes();
         calculateSensors();

@@ -654,11 +654,13 @@ class Segment extends PComponent implements Saveable {
     }
 
     public void show() {
-        segmentEditorPanel.setActive(false);
-        for (UIElement element : segmentEditorPanel.getElements()) {
-            if (element == colorPickerPathColor)
-                continue;
-            element.setActive(false);
+        if (segmentEditorPanel.isActive()) {
+            segmentEditorPanel.setActive(false);
+            for (UIElement element : segmentEditorPanel.getElements()) {
+                if (element == colorPickerPathColor)
+                    continue;
+                element.setActive(false);
+            }
         }
         // drawMarkings();
 
@@ -696,15 +698,22 @@ class Segment extends PComponent implements Saveable {
 
         drawControlPoints();
 
-        updateEditorPanel();
-
         strokeWeight(3);
     }
 
     public void highlight() {
-        fill(Settings.lightYellow, 160);
+        highlight(160);
+    }
+
+    public void highlight(float alpha) {
+        fill(Settings.lightYellow, alpha);
         noStroke();
         drawPath(path);
+    }
+
+    public void highlightSemi() {
+        // Yes, 90 is not 160 / 2 but 80 was a bit too hard to see I think
+        highlight(90);
     }
 
     private void drawNextOptions() {
@@ -727,11 +736,13 @@ class Segment extends PComponent implements Saveable {
     }
 
     public void updateEditorPanel() {
-        segmentEditorPanel.setActive(true);
-        for (UIElement element : segmentEditorPanel.getElements()) {
-            if (element == colorPickerPathColor)
-                continue;
-            element.setActive(true);
+        if (!segmentEditorPanel.isActive()) {
+            segmentEditorPanel.setActive(true);
+            for (UIElement element : segmentEditorPanel.getElements()) {
+                if (element == colorPickerPathColor)
+                    continue;
+                element.setActive(true);
+            }
         }
 
         float margin = 10;

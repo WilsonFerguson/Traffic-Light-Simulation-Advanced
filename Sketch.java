@@ -88,7 +88,6 @@ class Sketch extends Applet {
             trafficManager.update(iVRI);
         }
 
-        iVRI.setActiveUI(mode == SimulationMode.LIGHT);
         iVRI.update();
 
         iVRI.showLater();
@@ -169,6 +168,12 @@ class Sketch extends Applet {
                         if (iVRI.movements.size() != 0 && iVRI.segmentMovementsMap.isEmpty()) {
                             iVRI.calculateMovementDetails();
                         }
+
+                        iVRI.setActiveUI(false);
+                    } else if (mode == SimulationMode.LIGHT) {
+                        iVRI.setActiveUI(true);
+                    } else if (mode == SimulationMode.BUILD) {
+                        iVRI.setActiveUI(false);
                     }
                     for (Button b : buttonsMode) {
                         setButtonColor(b, false);
@@ -277,6 +282,7 @@ class Sketch extends Applet {
         Segment.loadIntersectionSecondPass(this, path + "segments.txt");
 
         setupIVRI();
+        iVRI.setActiveUI(false);
     }
 
     private void setupIVRI() {
@@ -301,6 +307,7 @@ class Sketch extends Applet {
 
         iVRI.createPanelModeSwitch();
         iVRI.createPanelsMovements();
+        iVRI.createButtonsPhases();
     }
 
     public void mouseDragged() {
